@@ -770,8 +770,11 @@ fn dropping_several_files_on_canvas_places_them_side_by_side() {
     let page = u.app.session.page().unwrap();
     let rects: Vec<_> = doc.node(page).unwrap().children.iter().map(|c| doc.world_bounds(*c).unwrap()).collect();
     assert_eq!(rects.len(), 3);
+    let at = u.app.to_page(pos);
+    assert!(rects[0].contains(at), "the first one under the pointer: {rects:?}");
     for pair in rects.windows(2) {
         assert!(pair[1].x0 > pair[0].x1, "left to right with a gap: {rects:?}");
+        assert!((pair[1].y0 - pair[0].y0).abs() < 1.0, "in a row from the first: {rects:?}");
     }
 }
 
@@ -814,8 +817,8 @@ fn canvas_import_uses_queued_page_and_restores_the_page_selected_while_waiting()
     let doc = &u.app.session.docs[target_index].doc;
     assert_eq!(doc.page_of(imported), Some(first_page));
     let bounds = doc.world_bounds(imported).unwrap();
-    assert!((bounds.x0 - queued_params["x"].as_f64().unwrap()).abs() < 1.0);
-    assert!((bounds.y0 - queued_params["y"].as_f64().unwrap()).abs() < 1.0);
+    assert!(((bounds.x0 + bounds.x1) / 2.0 - queued_params["x"].as_f64().unwrap()).abs() <= 1.0);
+    assert!(((bounds.y0 + bounds.y1) / 2.0 - queued_params["y"].as_f64().unwrap()).abs() <= 1.0);
     assert_eq!(doc.node(second_page).unwrap().children, [second_page_shape]);
     assert_eq!(u.app.session.ds().unwrap().uid, other_uid);
     assert_eq!(u.app.session.docs[target_index].page, second_page, "the page selected during the wait is restored");
