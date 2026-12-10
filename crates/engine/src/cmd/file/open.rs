@@ -390,12 +390,7 @@ pub(super) fn import(s: &mut Session, p: &Value) -> Result<Value> {
             let imported =
                 figcraft_svg::import_svg_with_notes(doc, &bytes, page, x, y, &file_stem(&name)).map_err(|e| EngineError::Other(e.to_string()))?;
             let id = imported.frame;
-            // Centred on the point (a paste lands in the middle of the view).
-            if boolean(p, "center").unwrap_or(false)
-                && let Some(n) = doc.node_mut(id)
-            {
-                n.transform = figcraft_geom::Affine::translate(((x - n.width / 2.0).round(), (y - n.height / 2.0).round()));
-            }
+            settle_imported(doc, page, id, p, (x, y))?;
             s.set_selection(vec![id]);
             let mut out = json!({"id": id});
             if !imported.notes.is_empty() {
@@ -431,12 +426,37 @@ pub(super) fn import(s: &mut Session, p: &Value) -> Result<Value> {
         }
         _ => {
             let b64 = base64::engine::general_purpose::STANDARD.encode(&bytes);
-            crate::cmd::create::place_image(
-                s,
-                &json!({"data": b64, "x": x.unwrap_or(center.0), "y": y.unwrap_or(center.1), "name": file_stem(&name)}),
-            )
+            let (x, y) = (x.unwrap_or(center.0), y.unwrap_or(center.1));
+            let out = crate::cmd::create::place_image(s, &json!({"data": b64, "x": x, "y": y, "name": file_stem(&name)}))?;
+            if let Some(id) = out["id"].as_u64().map(NodeId) {
+                settle_imported(s.doc_mut()?, page, id, p, (x, y))?;
+            }
+            Ok(out)
         }
     }
+}
+
+/// Where `file.import` leaves layer `id`, just imported onto `page` with its top-left corner at
+/// (`x`, `y`). With `center` it is centred on the point instead (a paste lands in the middle of the
+/// view, a dropped file under the pointer). With `drop` (a file let go on the canvas) it goes into
+/// the frame or auto layout slot under its centre, as `instance.place` puts an instance, keeping
+/// its place on the page unless auto layout places it.
+fn settle_imported(doc: &mut Document, page: NodeId, id: NodeId, p: &Value, (x, y): (f64, f64)) -> Result<()> {
+    if boolean(p, "center").unwrap_or(false)
+        && let Some(n) = doc.node_mut(id)
+    {
+        n.transform = figcraft_geom::Affine::translate(((x - n.width / 2.0).round(), (y - n.height / 2.0).round()));
+    }
+    if !boolean(p, "drop").unwrap_or(false) {
+        return Ok(());
+    }
+    let Some(b) = doc.world_bounds(id) else { return Ok(()) };
+    let at = figcraft_geom::Point::new((b.x0 + b.x1) / 2.0, (b.y0 + b.y1) / 2.0);
+    // The layer itself is on the page already: an imported SVG is a frame, and would take itself in.
+    let Some(parent) = crate::drop::drop_parent(doc, page, at, &[id]) else { return Ok(()) };
+    let index = crate::drop::auto_layout_slot(doc, parent, at, &[id]).map(|(index, _)| index);
+    doc.reparent(id, parent, index)?;
+    Ok(())
 }
 
 /// Append `other`'s pages (with their settings and flows, its images, styles and variables) to

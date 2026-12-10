@@ -48,6 +48,7 @@ mod services;
 mod sound;
 mod start_shift;
 mod startup;
+mod system_pointer;
 mod user_name;
 mod window_frame;
 #[cfg(target_os = "linux")]

@@ -959,6 +959,9 @@ impl Services for Desktop {
     fn can_hide_pointer(&self) -> bool {
         !self.no_cursor_theme
     }
+    fn pointer_in_window(&self, ctx: &egui::Context) -> Option<egui::Pos2> {
+        crate::system_pointer::in_window(ctx)
+    }
     fn system_dark(&self) -> Option<bool> {
         match self.dark.load(Ordering::Relaxed) {
             DARK_DARK => Some(true),

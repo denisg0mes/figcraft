@@ -98,6 +98,13 @@ pub trait Services {
     fn can_hide_pointer(&self) -> bool {
         true
     }
+    /// Where the system's pointer is now in `ctx`'s window, in egui points, asked of the system
+    /// rather than read from pointer events. While a file is dragged in from another app, the
+    /// window on macOS hears no pointer events, so egui only knows where the pointer was before
+    /// the drag, or nothing. `None` where the platform can't tell.
+    fn pointer_in_window(&self, _ctx: &egui::Context) -> Option<egui::Pos2> {
+        None
+    }
     /// The system asks for the dark interface (the freedesktop colour scheme): for platforms whose
     /// windowing stack doesn't report a theme (winit gives none on Linux and the BSDs).
     fn system_dark(&self) -> Option<bool> {

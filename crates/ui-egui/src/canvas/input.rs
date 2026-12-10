@@ -119,13 +119,25 @@ pub(crate) fn swap_wheel(wheel: egui::Vec2, zoom: f32, shift: bool, speed: f32) 
     (wheel, zoom)
 }
 
+/// Where files were let go on the window (window points): the system's pointer at the drop where
+/// the platform can tell ([`crate::Services::pointer_in_window`]), else egui's. A file dragged in
+/// from another app brings no pointer events on macOS, so egui's position there is the one from
+/// before the drag (or none), not the drop's.
+fn drop_point(app: &FigApp, ctx: &egui::Context, hover_pos: Option<egui::Pos2>) -> Option<egui::Pos2> {
+    app.services.pointer_in_window(ctx).or(hover_pos)
+}
+
 fn import_dropped(app: &mut FigApp, ctx: &egui::Context, hover_pos: Option<egui::Pos2>) {
     let dropped = ctx.input(|i| i.raw.dropped_files.clone());
+    if dropped.is_empty() {
+        return;
+    }
+    let at = drop_point(app, ctx, hover_pos);
     let mut refused = false;
     // The first image goes to the colour picker that shows an image; the rest to the canvas.
     let mut well = crate::colorpicker::image_drop_target(app, ctx).map(|(_, params)| params);
     // Else the first picture let go on the selected mind map node goes above its text.
-    let mut node = mind_drop_target(app, hover_pos);
+    let mut node = mind_drop_target(app, at);
     for f in dropped {
         let path = f.path().to_path_buf();
         if crate::is_document(&path) {
@@ -136,9 +148,10 @@ fn import_dropped(app: &mut FigApp, ctx: &egui::Context, hover_pos: Option<egui:
             refused = true;
             continue;
         }
-        // macOS reports no pointer while a file is dragged in from another app, so a quick drop
-        // comes with no position: the file then lands in the middle of the view, not at 0, 0.
-        let pt = app.to_page(hover_pos.unwrap_or_else(|| app.canvas.rect.center()));
+        // Centred under the drop point, in the frame there. With no position at all (a platform
+        // that can't say where the pointer is), the file lands in the middle of the view, not at
+        // 0, 0, and stays on the page.
+        let pt = app.to_page(at.unwrap_or_else(|| app.canvas.rect.center()));
         let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "dropped.png".into());
         let picture = std::path::Path::new(&name)
             .extension()
@@ -150,7 +163,7 @@ fn import_dropped(app: &mut FigApp, ctx: &egui::Context, hover_pos: Option<egui:
                 node = None;
                 ("board.mindMapImage", json!({"id": n}))
             }
-            (None, None) => ("file.import", json!({"name": name, "x": pt.x, "y": pt.y})),
+            (None, None) => ("file.import", json!({"name": name, "x": pt.x, "y": pt.y, "center": true, "drop": at.is_some()})),
         };
         let read = if path.exists() {
             params["path"] = json!(path.to_string_lossy());

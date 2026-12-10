@@ -96,6 +96,9 @@ fmv-macos-events = "=0.1.0"
 # `NSEvent`: the modifier keys held as the app starts (Shift skips the last session, start_shift.rs).
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSPasteboard", "NSEvent"] }
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSData", "NSString"] }
+# Where the pointer is when a file dragged in from another app is let go (system_pointer.rs): the
+# window gets no pointer events during such a drag. Same objc2 family and licence as the above.
+objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "CGEvent", "CGEventTypes"] }
 # Native macOS app menu (whose Quit (⌘Q) asks the app first via the guarded close path, issue
 # #857) and Window menu (so AppKit registers `windowsMenu` and Move & Resize window tiling).
 craft-menu = { workspace = true }
