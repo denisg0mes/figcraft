@@ -238,6 +238,11 @@ pub struct DocState {
     pub branch_of: Option<(u64, String)>,
     /// The version history or the branches changed since the last save.
     pub(crate) versions_changed: bool,
+    /// How many times the version history or the branches were taken for editing
+    /// ([`Self::versions_mut`], [`Self::branches_mut`]): a save finishing after its snapshot clears
+    /// [`Self::versions_changed`] only when none was since. The tab's `revision` can't tell: a
+    /// click, a scroll or a zoom moves it too.
+    pub(crate) versions_edits: u64,
     /// A version shown in place of the document (read-only).
     pub preview: Option<VersionPreview>,
     /// The document under a live text preview (a hovered font family or style, text style or
@@ -336,6 +341,7 @@ impl DocState {
             branches: Vec::new(),
             branch_of: None,
             versions_changed: false,
+            versions_edits: 0,
             preview: None,
             text_preview: None,
             focus: None,
@@ -467,6 +473,7 @@ impl DocState {
     /// The branches, for editing (the file then has unsaved changes).
     pub fn branches_mut(&mut self) -> &mut Vec<figcraft_format::Branch> {
         self.versions_changed = true;
+        self.versions_edits += 1;
         &mut self.branches
     }
 
@@ -478,6 +485,7 @@ impl DocState {
     /// The version history, for editing (the file then has unsaved changes).
     pub fn versions_mut(&mut self) -> &mut Vec<figcraft_format::Version> {
         self.versions_changed = true;
+        self.versions_edits += 1;
         &mut self.versions
     }
 

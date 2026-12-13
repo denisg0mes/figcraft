@@ -53,7 +53,8 @@ pub fn file_bytes_at(ds: &DocState, path: &str) -> Result<Vec<u8>> {
 pub struct FileSnapshot {
     uid: u64,
     path: Option<String>,
-    revision: u64,
+    /// The tab's [`DocState::versions_edits`] when the snapshot was taken.
+    versions_edits: u64,
     doc: Arc<Document>,
     /// The document as last saved when the snapshot was taken: another save since makes it stale.
     saved: Arc<Document>,
@@ -67,7 +68,7 @@ impl FileSnapshot {
         Self {
             uid: ds.uid,
             path: ds.path.clone(),
-            revision: ds.revision,
+            versions_edits: ds.versions_edits,
             doc: ds.doc.clone(),
             saved: ds.saved_doc.clone(),
             page: ds.page,
@@ -152,7 +153,7 @@ impl FileSnapshot {
     fn saved_as_of(self, s: &mut Session) -> bool {
         let Some(ds) = self.tab(s) else { return false };
         // The history or branches may have changed since: then they still count as unsaved.
-        if ds.revision == self.revision {
+        if ds.versions_edits == self.versions_edits {
             ds.versions_changed = false;
         }
         ds.saved_doc = self.doc;

@@ -89,6 +89,46 @@ fn a_version_saved_on_a_branch_tab_while_its_file_is_written_is_in_the_next_save
     let _ = std::fs::remove_file(&path);
 }
 
+/// The version history read back from the file at `path`: each version's name.
+fn version_names(path: &str) -> Vec<String> {
+    figcraft_format::load_file_with_versions(std::path::Path::new(path)).unwrap().versions.into_iter().map(|v| v.name).collect()
+}
+
+#[test]
+fn a_new_version_reads_as_saved_when_the_selection_changes_while_the_file_is_written() {
+    // fc070: a version saved since the last save (an autosave checkpoint, say) stayed counted as
+    // unsaved whenever anything moved the tab's revision while the file was written (a click, a
+    // scroll, a zoom), so the tab kept its dot and quitting asked, though the file had it.
+    let path = file("version-then-select");
+    let mut s = Session::new();
+    s.execute("shape.rectangle", &json!({"width": 10, "height": 10})).unwrap();
+    s.execute("file.save", &json!({"path": path})).unwrap();
+    s.execute("file.saveVersion", &json!({"name": "Before the save"})).unwrap();
+    save_in_background(&mut s, json!({}), |s| {
+        s.execute("select.set", &json!({"ids": []})).unwrap();
+    });
+    assert!(version_names(&path).contains(&"Before the save".to_string()), "the version is in the file");
+    assert!(!s.ds().unwrap().is_dirty(), "and the file reads as saved");
+    let _ = std::fs::remove_file(&path);
+}
+
+#[test]
+fn a_version_saved_while_the_file_is_written_stays_unsaved() {
+    let path = file("version-while-writing");
+    let mut s = Session::new();
+    s.execute("shape.rectangle", &json!({"width": 10, "height": 10})).unwrap();
+    s.execute("file.save", &json!({"path": path})).unwrap();
+    save_in_background(&mut s, json!({}), |s| {
+        s.execute("file.saveVersion", &json!({"name": "While writing"})).unwrap();
+    });
+    assert!(!version_names(&path).contains(&"While writing".to_string()), "the version came after the snapshot");
+    assert!(s.ds().unwrap().is_dirty(), "so the file still has unsaved changes");
+    s.execute("file.save", &json!({})).unwrap();
+    assert!(version_names(&path).contains(&"While writing".to_string()));
+    assert!(!s.ds().unwrap().is_dirty());
+    let _ = std::fs::remove_file(&path);
+}
+
 #[test]
 fn a_file_changed_on_disk_while_it_is_written_is_not_replaced() {
     let path = file("changed");

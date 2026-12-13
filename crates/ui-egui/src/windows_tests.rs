@@ -589,6 +589,41 @@ fn a_quit_with_unsaved_changes_waits_for_the_answer() {
     assert!(app.ui.quit && sent.contains(&egui::ViewportCommand::Close), "Don't Save quits: {sent:?}");
 }
 
+/// fc070: Cmd/Ctrl+S on a file with a version saved since its last save (an autosave checkpoint,
+/// say), and a click that changes the selection while the file is written. The toast said Saved,
+/// but the tab kept its unsaved dot and quitting asked about unsaved changes.
+#[test]
+fn a_file_saved_while_the_selection_changes_quits_without_asking() {
+    let d = temp_dir("selection-while-writing");
+    let path = d.join("a.figcraft");
+    let mut s = Session::new();
+    s.execute("file.saveAs", &json!({"path": path.to_string_lossy()})).unwrap();
+    s.execute("shape.rectangle", &json!({"x": 0, "y": 0, "width": 10, "height": 10})).unwrap();
+    s.execute("file.saveVersion", &json!({"name": "Checkpoint"})).unwrap();
+    let ctx = crate::framework::headless_context();
+    let mut app = FigApp::new(s, Box::new(NoServices));
+    settle(&ctx, &mut app);
+    let cmd = if cfg!(target_os = "macos") { egui::Modifiers::COMMAND } else { egui::Modifiers::COMMAND.plus(egui::Modifiers::CTRL) };
+    let save = |pressed| egui::Event::Key { key: egui::Key::S, physical_key: None, pressed, repeat: false, modifiers: cmd };
+    let input = RawInput { events: vec![egui::Event::ModifiersChanged(cmd), save(true), save(false)], ..Default::default() };
+    app.before_input(&ctx);
+    ctx.run_ui(input, |ui| {
+        app.close_path(ui.ctx());
+        app.ui(ui);
+    })
+    .textures_delta
+    .clear();
+    assert!(app.async_control.has_in_flight(), "Cmd/Ctrl+S writes the file on a worker");
+    app.session.execute("select.set", &json!({"ids": []})).unwrap();
+    crate::control_async::finish_saves(&mut app);
+    assert_eq!(rects_in(&path), 1, "the file was written");
+    assert!(!app.session.ds().unwrap().is_dirty(), "the tab has no unsaved dot");
+    let sent = frame(&ctx, &mut app, true);
+    assert!(!app.ui.confirm_close, "quitting doesn't ask");
+    assert!(app.ui.quit && sent.contains(&egui::ViewportCommand::Close), "it quits: {sent:?}");
+    std::fs::remove_dir_all(&d).ok();
+}
+
 /// The desktop app, which keeps recovery copies; `writes`: whether writing them now succeeds
 /// (a full disk or a folder it can't write to: not).
 struct KeepsCopies {
