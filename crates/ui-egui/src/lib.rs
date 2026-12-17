@@ -221,6 +221,8 @@ mod field_tests;
 #[cfg(test)]
 mod field_wheel_tests;
 #[cfg(test)]
+mod flatten_key_tests;
+#[cfg(test)]
 mod font_menu_regrow_tests;
 #[cfg(test)]
 mod frame_add_tests;

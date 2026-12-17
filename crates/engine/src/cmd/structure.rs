@@ -521,6 +521,11 @@ pub fn outline_in_parent(doc: &Document, id: NodeId) -> Option<BezPath> {
     Some(p)
 }
 
+/// Flatten (Cmd/Ctrl+E): the targets become one vector layer in place of the topmost, their
+/// transforms baked into its points. Its points are in the space of the containing frame (the
+/// page on the page), so whatever turned or flipped the layers, and any group between them and
+/// the frame, the vector stands straight there: rotation 0, its box the shape's bounds in that
+/// space. It draws where the layers did.
 fn flatten(s: &mut Session, p: &Value) -> Result<Value> {
     let ids = req_targets("vector.flatten", s, p)?;
     let doc = s.doc_mut()?;
@@ -543,6 +548,10 @@ fn flatten(s: &mut Session, p: &Value) -> Result<Value> {
     let parent = doc.get(top)?.parent.ok_or_else(|| bad("vector.flatten", "can't flatten a page"))?;
     let index = doc.index_in_parent(top).map(|i| i + 1);
     let pw = doc.world_transform(parent);
+    // Groups and boolean groups aren't containing parents: a layer inside a turned group comes out
+    // straight in the frame around it, as it does in Figma, where a group has no turn of its own.
+    let cw = doc.containing_frame(top).map_or(Affine::IDENTITY, |c| doc.world_transform(c));
+    let into_parent = if pw == cw { Affine::IDENTITY } else { pw.inverse() * cw };
     let first = ids.first().and_then(|i| doc.node(*i)).cloned();
     let fallback_fills = first
         .as_ref()
@@ -560,7 +569,7 @@ fn flatten(s: &mut Session, p: &Value) -> Result<Value> {
         .unwrap_or_default();
     let mut net = VectorNetwork::default();
     for id in &ids {
-        collect_flatten_parts(doc, *id, pw, fallback_fills.as_deref(), &output_fills, &mut net, 0)?;
+        collect_flatten_parts(doc, *id, cw, fallback_fills.as_deref(), &output_fills, &mut net, 0)?;
     }
     let Some(bb) = net.bounds() else {
         return Err(EngineError::Disabled("vector.flatten".into(), "nothing to flatten".into()));
@@ -569,7 +578,7 @@ fn flatten(s: &mut Session, p: &Value) -> Result<Value> {
     let vid = doc.alloc_id();
     let name = first.as_ref().map(|f| f.name.clone()).unwrap_or_else(|| "Vector".into());
     let mut v = Node::new(vid, NodeKind::Vector { network: net.into() }, name, bb.width(), bb.height());
-    v.transform = Affine::translate((bb.x0, bb.y0));
+    v.transform = into_parent * Affine::translate((bb.x0, bb.y0));
     if let Some(f) = first {
         v.fills = output_fills;
         v.strokes = f.strokes.clone();

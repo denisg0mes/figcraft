@@ -996,6 +996,8 @@ mod export_bounds_tests;
 #[cfg(test)]
 mod flatten_stroke_tests;
 #[cfg(test)]
+mod flatten_transform_tests;
+#[cfg(test)]
 mod page_view_tests;
 #[cfg(test)]
 mod paste_properties_tests;
