@@ -334,7 +334,8 @@ fn make_cell(doc: &mut Document, row: NodeId, index: Option<usize>, width: f64, 
 /// A row of `texts` in columns of `widths` (as many).
 fn make_row(doc: &mut Document, table: NodeId, index: Option<usize>, widths: &[f64], texts: &[&str]) -> Result<NodeId> {
     let row = frame(doc, table, index, "Row", (widths.iter().sum(), CELL_H), |n| {
-        n.layout = Some(AutoLayout { mode: LayoutMode::Horizontal, gap: 0.0, padding: [0.0; 4], ..AutoLayout::default() });
+        // The line under the row takes room below its cells (a row's height includes it).
+        n.layout = Some(AutoLayout { mode: LayoutMode::Horizontal, gap: 0.0, padding: [0.0; 4], strokes_included: true, ..AutoLayout::default() });
         n.child_layout.sizing_h = Sizing::Hug;
         n.child_layout.sizing_v = Sizing::Hug;
         n.stroke.weight = LINE_W;

@@ -808,7 +808,7 @@ fn a_horizontal_wrap_is_a_flex_panel_with_row_and_column_gaps() {
 #[test]
 fn a_wrapping_frame_with_a_stroke_or_corners_draws_them_on_a_border_behind_its_panel() {
     let mut s = Session::new();
-    let stroke = json!({"wrap": true, "padding": 6, "fills": ["#FFFFFF"], "stroke": "#000000", "strokeWeight": 2, "strokeAlign": "inside"});
+    let stroke = json!({"wrap": true, "padding": 6, "fills": ["#FFFFFF"], "stroke": "#000000", "strokeWeight": 2, "strokeAlign": "inside", "strokesIncluded": true});
     let mut excluded = stroke.clone();
     excluded["strokesIncluded"] = json!(false);
     for (name, props, padding) in [
@@ -832,7 +832,7 @@ fn a_wrapping_frame_with_a_stroke_or_corners_draws_them_on_a_border_behind_its_p
         assert_eq!(adds(&code), ["row.Children.Add(rowBorder);", "rowLayout.Children.Add(a);", "row.Children.Add(rowLayout);"], "{name}: {code}");
     }
     // Per-side weights add side by side (a `Padding` takes left, top, right, bottom).
-    let f = row(&mut s, json!({"wrap": true, "padding": 6, "stroke": "#000000", "strokeAlign": "inside"}));
+    let f = row(&mut s, json!({"wrap": true, "padding": 6, "stroke": "#000000", "strokeAlign": "inside", "strokesIncluded": true}));
     set(&mut s, f, json!({"strokeTopWeight": 1, "strokeRightWeight": 2, "strokeBottomWeight": 3, "strokeLeftWeight": 4}));
     let code = uno(&mut s, f);
     assert!(chain(&code, "rowLayout").contains(&".Padding(10, 7, 8, 9)".to_string()), "{code}");

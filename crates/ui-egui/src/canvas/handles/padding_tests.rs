@@ -14,7 +14,7 @@ fn scene() -> (Ui, NodeId) {
         &s.execute(
             "frame.create",
             &json!({"x": 100, "y": 100, "width": 300, "height": 200,
-                    "props": {"layout": "horizontal", "gap": 10, "padding": [10, 20, 30, 40], "stroke": "#000000", "strokeWeight": 4, "strokeAlign": "inside"}
+                    "props": {"layout": "horizontal", "gap": 10, "padding": [10, 20, 30, 40], "stroke": "#000000", "strokeWeight": 4, "strokeAlign": "inside", "strokesIncluded": true}
             }),
         )
         .unwrap()["id"],

@@ -1371,7 +1371,8 @@ pub struct AutoLayout {
     pub column_tracks: Vec<GridTrack>,
     /// Grid mode: row track sizes (missing tracks are `1fr`).
     pub row_tracks: Vec<GridTrack>,
-    /// The frame's own inside strokes take up space in the layout (like padding).
+    /// The frame's own inside strokes take up space in the layout (like padding). Off by default:
+    /// a stroke then never changes the frame's size or its children's room.
     pub strokes_included: bool,
     /// Canvas stacking: the first child paints on top (default: the last one does).
     pub reverse_z: bool,
@@ -1392,8 +1393,9 @@ impl Default for AutoLayout {
             grid_rows: 2,
             column_tracks: Vec::new(),
             row_tracks: Vec::new(),
-            // New auto layout includes inside strokes.
-            strokes_included: true,
+            // New auto layout excludes strokes: adding or thickening a stroke never resizes the
+            // frame (Strokes: Excluded); `strokesIncluded` opts a frame into border-box sizing.
+            strokes_included: false,
             reverse_z: false,
         }
     }

@@ -412,8 +412,9 @@ whatever FigCraft's settings say, as above.
     twice the edge space). An auto gap never goes below 0.
   - `padding` never lets a frame get smaller than it: a fixed or hugging frame (or one with a
     smaller max size) sizes up to its padding.
-  - `strokesIncluded` (default `true` for new auto layout): the frame's own inside stroke takes up
-    space like padding (per side with `strokeSides`); center and outside strokes never do.
+  - `strokesIncluded` (default `false`: a stroke never changes a frame's size): `true` makes the
+    frame's own inside stroke take up space like padding (per side with `strokeSides`); center and
+    outside strokes never do.
   - `reverseZ` (canvas stacking): `true` paints and hits the first child on top, `false` (default)
     the last. The layer order doesn't change.
   - `crossAlign: "baseline"` lines up the first text baselines in horizontal layouts (other layers

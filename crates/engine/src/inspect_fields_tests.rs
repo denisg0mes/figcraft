@@ -53,7 +53,7 @@ fn golden_tree() -> (Session, NodeId) {
     let frame = create(
         &mut s,
         json!({"type": "frame", "name": "Card", "x": 100, "y": 200, "width": 300, "height": 200,
-        "props": {"layout": "horizontal", "padding": 8, "gap": 4, "fill": "#123456", "stroke": "#abcdef", "strokeWeight": 2,
+        "props": {"layout": "horizontal", "padding": 8, "gap": 4, "fill": "#123456", "stroke": "#abcdef", "strokeWeight": 2, "strokesIncluded": true,
             "effects": [{"type": "dropShadow", "offset": [2, 3], "radius": 4}], "cornerRadius": 12}}),
     );
     create(

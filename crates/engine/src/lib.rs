@@ -865,6 +865,8 @@ mod stored_ids_tests;
 #[cfg(test)]
 mod stroke_cap_error_tests;
 #[cfg(test)]
+mod stroke_frame_size_tests;
+#[cfg(test)]
 mod stroke_style_tests;
 #[cfg(test)]
 mod style_tests;

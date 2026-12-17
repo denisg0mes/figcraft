@@ -302,22 +302,24 @@ fn a_hugging_frame_follows_its_children_through_nested_levels() {
 }
 
 #[test]
-fn new_auto_layout_includes_inside_strokes() {
-    // Documented: by default inside strokes are included in auto layout sizes.
+fn new_auto_layout_excludes_strokes() {
+    // Figma's rule: a stroke never changes a frame's size. New auto layout excludes strokes
+    // (Strokes: Excluded); including them is an explicit choice that still works.
     let mut s = Session::new();
     let f = id(s.execute("frame.create", &json!({"x": 0, "y": 0, "width": 100, "height": 100})).unwrap());
     set(&mut s, f, json!({"stroke": "#000000", "strokeWeight": 3, "strokeAlign": "inside"}));
     s.execute("layout.add", &json!({"ids": [f]})).unwrap();
-    assert!(s.doc().unwrap().node(f).unwrap().layout.as_ref().unwrap().strokes_included);
+    assert!(!s.doc().unwrap().node(f).unwrap().layout.as_ref().unwrap().strokes_included);
     set(&mut s, f, json!({"padding": 0, "sizingH": "hug", "sizingV": "hug"}));
     let r = rect(&mut s, f, 40.0, 20.0, "#FF0000");
+    assert_eq!(size(&s, f), (40.0, 20.0));
+    assert_eq!(pos(&s, r), (0.0, 0.0));
+    // Included: the inside stroke takes space like padding (one undo step takes it back).
+    set(&mut s, f, json!({"strokesIncluded": true}));
     assert_eq!(size(&s, f), (46.0, 26.0));
     assert_eq!(pos(&s, r), (3.0, 3.0));
-    // Excluded: the stroke takes no space (one undo step brings it back).
-    set(&mut s, f, json!({"strokesIncluded": false}));
-    assert_eq!(size(&s, f), (40.0, 20.0));
     s.undo().unwrap();
-    assert_eq!(size(&s, f), (46.0, 26.0));
+    assert_eq!(size(&s, f), (40.0, 20.0));
 }
 
 #[test]
