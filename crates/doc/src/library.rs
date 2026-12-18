@@ -444,9 +444,13 @@ pub fn paint_images<'a>(paints: impl IntoIterator<Item = &'a Paint>, out: &mut B
     }
 }
 
-/// Image hashes a node paints (fills, strokes, text and text run fills), and the audio files a
-/// page's timeline plays, which the same store keeps.
+/// Image hashes a node paints (fills, strokes, text and text run fills), also in what an instance
+/// keeps for the variants it isn't showing, and the audio files a page's timeline plays, which the
+/// same store keeps.
 pub fn node_images(n: &Node, out: &mut BTreeSet<String>) {
+    for kept in n.kept_layers() {
+        node_images(kept, out);
+    }
     paint_images(n.fills.iter().chain(&n.strokes), out);
     out.extend(crate::anim::motion::audio_of(n).iter().map(|a| a.source.clone()));
     if let NodeKind::Vector { network } = &n.kind {

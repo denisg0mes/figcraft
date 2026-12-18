@@ -134,9 +134,13 @@ macro_rules! node_props {
         }
 
         /// Fails to build when `Node` gains a field that isn't listed as a property above.
+        /// `variant_overrides` (what an instance keeps for the variants it isn't showing) isn't a
+        /// property yet: a new one needs a capability word older peers announce first, as
+        /// [`Prop::Repeat`] has, so it stays with the replica that made it and goes only where a
+        /// whole document goes (snapshots).
         #[allow(dead_code)]
         fn every_node_field_is_a_property(n: &Node) {
-            let Node { id: _, parent: _, children: _, $($field: _),* } = n;
+            let Node { id: _, parent: _, children: _, variant_overrides: _, $($field: _),* } = n;
         }
     };
 }

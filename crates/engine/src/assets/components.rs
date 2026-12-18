@@ -21,7 +21,9 @@
 //!
 //! Switching variants keeps an override where the layer's name path matches and the two variants
 //! agreed on that property (text layers keep all of theirs); swapping from the Assets panel keeps
-//! only text layers' overrides ([`keep_text_overrides`]).
+//! only text layers' overrides ([`keep_text_overrides`]). What the instance changed in the variant
+//! it leaves is kept on it (`Node::variant_overrides`) and comes back on top of that when it shows
+//! the variant again (`variant_memory`).
 //!
 //! Instances never gain or lose layers of their own: commands that would add, remove or reorder
 //! layers inside an instance are refused ([`check_structure_edit`]), except inside **slots**. A
@@ -51,6 +53,7 @@ mod multi_edit;
 mod patch;
 mod rebase;
 mod sync;
+mod variant_memory;
 mod variants;
 
 pub(crate) use cycles::RelinkGraph;

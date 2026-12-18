@@ -179,7 +179,10 @@ As built:
   guides, exports, interactions, overflow, scroll position, style links, variable bindings and
   modes, instance source, overrides, property references, plugin data, handoff status and note,
   annotations). `children` is not a property: it follows from the children's `parent` and
-  `position`. The build fails when `Node` gains a field that isn't listed.
+  `position`. The build fails when `Node` gains a field that isn't listed. One field is left out
+  on purpose: `variant_overrides`, what an instance keeps for the variants it isn't showing,
+  stays with the replica that made it (it travels only in whole-document snapshots) until a
+  capability word lets older peers ignore it, as `repeat` does for groups' repeats.
 - **Positions** are fractional keys (`figcraft_collab::frac`: base-62 digits after a length-coded
   integer part, so appending keeps keys short; deterministic; never ending in `0`). A replica
   orders every parent's children, and the pages, by `(key, id)`; equal keys from simultaneous

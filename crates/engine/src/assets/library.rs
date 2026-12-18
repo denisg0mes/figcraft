@@ -1105,6 +1105,7 @@ fn remap_definition_props(props: &mut BTreeMap<String, PropDef>, map: &BTreeMap<
 /// explicit modes; references the maps don't know are dropped (bindings with their values kept).
 fn localize(n: &mut Node, src: &Document, map: &BTreeMap<NodeId, NodeId>, styles: Option<&BTreeMap<String, String>>, vars: Option<&VariableMap>) {
     n.source = n.source.and_then(|s| map.get(&s).copied());
+    n.remap_variant_overrides(|id| map.get(&id).copied());
     let swaps = match &n.kind {
         NodeKind::Instance { component, .. } if !map.contains_key(component) => {
             // Its main isn't there: keep the layers as a plain frame.
@@ -1671,6 +1672,9 @@ pub fn adopt_pasted(doc: &mut Document, src: &Document, src_path: Option<&str>, 
         if let Some(k) = kind {
             m.kind = k;
         }
+        // What an instance keeps for its other variants follows its mains here, or goes with
+        // the mains that stay behind.
+        m.remap_variant_overrides(|id| map.get(&id).or_else(|| remote.get(&id)).copied());
     }
     // An instance of a main matched by identity shows that main as this file has it: layers the
     // copy there has and this one lacks would point at nothing (#2022).

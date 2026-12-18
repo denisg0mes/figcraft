@@ -35,6 +35,7 @@ pub(super) fn detach(s: &mut Session, p: &Value) -> Result<Value> {
         crate::components::forget_pasted_main(n);
         n.source = None;
         n.overrides.clear();
+        n.variant_overrides.clear();
         n.prop_refs.remove("mainComponent");
         // No properties left to drive.
         n.bound.retain(|k, _| !k.starts_with(PROP_BINDING));
@@ -81,6 +82,12 @@ pub(super) fn reset_instance(s: &mut Session, p: &Value) -> Result<Value> {
                 && let Some(n) = doc.node_mut(d)
             {
                 n.overrides.retain(|g| keep.contains(&g.as_str()));
+            }
+            // What it kept for its other variants goes too: they show their main's look again.
+            if doc.node(d).is_some_and(|n| !n.variant_overrides.is_empty())
+                && let Some(n) = doc.node_mut(d)
+            {
+                n.variant_overrides.clear();
             }
         }
         // Property values go back to the defaults.
@@ -346,6 +353,7 @@ pub(super) fn restore_main(s: &mut Session, p: &Value) -> Result<Value> {
             n.kind = NodeKind::Component { description: String::new(), props: defs, prop_order: Vec::new() };
             n.source = None;
             n.overrides.clear();
+            n.variant_overrides.clear();
             n.prop_refs.clear();
         } else {
             let parent_inst = n.parent.and_then(|p| owning_instance(doc, p));

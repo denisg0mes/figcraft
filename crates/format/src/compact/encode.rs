@@ -416,6 +416,7 @@ fn serialize_component_and_meta_fields<S: SerializeMap>(map: &mut S, n: &Node) -
     emit_if(map, "dev_changed", n.dev_changed, &n.dev_changed)?;
     emit_if(map, "dev_note", !n.dev_note.is_empty(), &n.dev_note)?;
     emit_if(map, "overrides", !n.overrides.is_empty(), &n.overrides)?;
+    emit_if(map, "variant_overrides", !n.variant_overrides.is_empty(), &n.variant_overrides)?;
     emit_if(map, "prop_refs", !n.prop_refs.is_empty(), &n.prop_refs)?;
     emit_if(map, "plugin_data", !n.plugin_data.is_empty(), &n.plugin_data)?;
     emit_if(map, "annotations", !n.annotations.is_empty(), &n.annotations)?;

@@ -758,9 +758,12 @@ fn switching_variants_keeps_overrides_where_the_variants_agreed() {
     }
     let dot = layer(&s, i, "Dot").unwrap();
     assert!(!node(&s, dot).visible, "property values stay across variants (documentation silent; pinned)");
-    // Switching back doesn't bring dropped overrides back.
+    // Switching back brings back what was changed in Default, which the switch to Hover dropped:
+    // FigCraft goes past the documented rule here, each variant keeping what was changed in it
+    // (`variant_memory_tests`).
     ex(&mut s, "instance.setProperties", json!({"ids": [i], "properties": {"State": "Default"}}));
-    assert_eq!(fill(&s, layer(&s, i, "Bg").unwrap()), "FFFFFF");
+    assert_eq!(fill(&s, layer(&s, i, "Bg").unwrap()), "FF00FF");
+    assert_eq!(node(&s, i).corners.radii, [12.0; 4], "the instance's own corners too");
     assert_eq!(chars(&s, layer(&s, i, "Label").unwrap()), "Buy");
     s.undo().unwrap();
     s.undo().unwrap();

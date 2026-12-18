@@ -431,7 +431,10 @@ pub(super) fn sync_instance_from(doc: &mut Document, inst: NodeId, before: Optio
         }
     }
     let kept = slot_content(doc, inst);
-    sync_instance_depth(doc, inst, 0, BTreeMap::new(), before);
+    // An instance switched to another main keeps what it changed while it showed the one it
+    // leaves, for when it shows that one again, and gets back what it kept for the one it shows now.
+    let recalled = super::variant_memory::switch(doc, inst, before);
+    sync_instance_depth(doc, inst, 0, BTreeMap::new(), before, &recalled);
     restore_slot_content(doc, kept);
     if rescale {
         if let Err(e) = crate::cmd::arrange::scale_node(doc, inst, factor) {

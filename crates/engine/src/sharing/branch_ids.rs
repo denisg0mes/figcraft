@@ -382,6 +382,7 @@ fn rename_in_node(n: &mut Node, map: &BTreeMap<NodeId, NodeId>, swaps: &[String]
     if let Some(s) = n.source.as_mut() {
         to(s);
     }
+    n.remap_variant_overrides(|id| Some(map.get(&id).copied().unwrap_or(id)));
     match &mut n.kind {
         NodeKind::Instance { component, props } => {
             to(component);

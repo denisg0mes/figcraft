@@ -13,8 +13,8 @@ use figcraft_doc::geom::Affine;
 use figcraft_doc::proto::{Interaction, Overflow, ScrollPosition};
 use figcraft_doc::{
     Annotation, AutoLayout, BoardItem, BoolOp, ChildLayout, CodeLink, CollectionId, Constraints, Corners, DevResource, DevStatus, Effect,
-    ExportSetting, Guide, LayoutGrid, LetterSpacing, LineHeight, MaskType, Measurement, ModeId, Node, NodeGuid, NodeKind, Region, Repeat, Segment,
-    Shared, StrokeProps, StyleRefs, TextData, TextStyle, VariableId, VectorNetwork, Vertex,
+    ExportSetting, Guide, KeptVariants, LayoutGrid, LetterSpacing, LineHeight, MaskType, Measurement, ModeId, Node, NodeGuid, NodeKind, Region,
+    Repeat, Segment, Shared, StrokeProps, StyleRefs, TextData, TextStyle, VariableId, VectorNetwork, Vertex,
 };
 use serde::Serialize;
 use serde::de::MapAccess;
@@ -147,6 +147,7 @@ compact_mirror_fields! {
         "dev_changed" => dev_changed: bool => eq_plain,
         "dev_note" => dev_note: String => eq_plain,
         "overrides" => overrides: BTreeSet<String> => eq_plain,
+        "variant_overrides" => variant_overrides: KeptVariants => eq_exact,
         "prop_refs" => prop_refs: BTreeMap<String, String> => eq_plain,
         "plugin_data" => plugin_data: BTreeMap<String, String> => eq_plain,
         "annotations" => annotations: Vec<Annotation> => eq_vec_exact,
@@ -209,6 +210,7 @@ fn every_node_field_visited(n: &Node) {
         dev_changed: _,
         dev_note: _,
         overrides: _,
+        variant_overrides: _,
         prop_refs: _,
         plugin_data: _,
         annotations: _,
@@ -345,6 +347,7 @@ pub(super) fn est_node_bytes(node: &Node) -> usize {
         .saturating_add(est_paint_slice_bytes(&node.strokes))
         .saturating_add(node.effects.len().saturating_mul(std::mem::size_of::<Effect>()))
         .saturating_add(node.overrides.iter().map(|s| s.len().saturating_add(32)).sum::<usize>())
+        .saturating_add(node.kept_layers().map(est_node_bytes).fold(0usize, usize::saturating_add))
         .saturating_add(bound_bytes)
         .saturating_add(var_modes_bytes)
         .saturating_add(plugin_bytes)

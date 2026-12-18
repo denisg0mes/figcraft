@@ -657,6 +657,9 @@ mod key_hold_tests;
 mod afterdelay_chain_tests;
 
 #[cfg(test)]
+mod variant_memory_tests;
+
+#[cfg(test)]
 mod overlay_anchor_tests;
 
 #[cfg(test)]

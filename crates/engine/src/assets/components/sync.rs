@@ -1,6 +1,7 @@
 use super::cycles::expansion_layers;
 use super::diff::diff_groups;
 use super::instances::{Carry, apply_prop, carry_overrides, carry_prop_bindings, copy_group, field_group, follow_variant_resizing, path_map};
+use super::variant_memory::{Recalled, put_back, recall_layers};
 use super::{
     Affine, BTreeMap, BTreeSet, DocError, Document, MAX_DEPTH, Node, NodeGuid, NodeId, NodeKind, SLOT, Sizing, Value, default_instance_name,
     default_props, holds_content, inside_instance, is_slot, owning_component, variant_set,
@@ -8,12 +9,15 @@ use super::{
 
 /// `spare`: layers the outer rebuild didn't reuse that were below `inst` (a swapped nested
 /// instance): its layers the outer main doesn't have, matched here so they keep ids and overrides.
+/// `recalled`: what the instances being rebuilt kept for the mains they show again, put back on
+/// top of what the rebuild carries over (the instance's own only at `depth` 0).
 pub(super) fn sync_instance_depth(
     doc: &mut Document,
     inst: NodeId,
     depth: usize,
     spare: BTreeMap<NodeId, std::sync::Arc<Node>>,
     before: Option<&Document>,
+    recalled: &Recalled,
 ) {
     if depth > MAX_DEPTH {
         return;
@@ -56,6 +60,7 @@ pub(super) fn sync_instance_depth(
         let nid = doc.alloc_id();
         map.insert(s, nid);
     }
+    recall_layers(recalled, &map, &mut old);
     let Copies { nodes: new_nodes, nested, mut remeasure } = copy_layers(doc, inst, component, &src, &map, &old, &edited, eff_props);
     for n in new_nodes {
         let (id, parent) = (n.id, n.parent);
@@ -65,7 +70,8 @@ pub(super) fn sync_instance_depth(
             p.children.retain(|c| *c != id);
         }
     }
-    let fresh = fresh_root(doc, &mut root, &comp, inst, component, &map, before);
+    let own = if depth == 0 { recalled.root.as_ref() } else { None };
+    let fresh = fresh_root(doc, &mut root, &comp, inst, component, &map, before, own);
     if let Some(r) = doc.node_mut(inst) {
         *r = fresh;
     }
@@ -77,7 +83,7 @@ pub(super) fn sync_instance_depth(
     }
     follow_geometry_overrides(doc, &src, &map, &old, &mut remeasure);
     remeasure_text(doc, remeasure);
-    rebuild_nested(doc, nested, &old, &used, depth, before);
+    rebuild_nested(doc, nested, &old, &used, depth, before, recalled);
 }
 
 /// Which instance layer each main layer a rebuild copies becomes.
@@ -239,6 +245,8 @@ fn copy_layers(
         n.guid = prev.map_or_else(NodeGuid::fresh, |o| o.guid);
         // Annotations belong to the layer they were added to, not to its copies.
         n.annotations = prev.map(|o| o.annotations.clone()).unwrap_or_default();
+        // What a nested instance kept for its other variants is its own, not its main layer's.
+        n.variant_overrides = prev.map(|o| o.variant_overrides.clone()).unwrap_or_default();
         n.measurements = prev.map(|o| o.measurements.clone()).unwrap_or_default();
         if let Some(o) = prev {
             carry_overrides(o, &mut n, Carry::Values);
@@ -320,6 +328,7 @@ fn rebuild_nested(
     used: &BTreeSet<NodeId>,
     depth: usize,
     before: Option<&Document>,
+    recalled: &Recalled,
 ) {
     let unused: BTreeMap<NodeId, std::sync::Arc<Node>> =
         old.iter().filter(|(i, _)| !used.contains(*i) && !doc.contains(**i)).map(|(i, x)| (*i, x.clone())).collect();
@@ -340,7 +349,7 @@ fn rebuild_nested(
             .map(|(i, x)| (*i, x.clone()))
             .collect();
         take_placing_overrides(doc, n, old, &mut below);
-        sync_instance_depth(doc, n, depth + 1, below, before);
+        sync_instance_depth(doc, n, depth + 1, below, before, recalled);
     }
 }
 
@@ -449,7 +458,8 @@ fn instance_child_layout(doc: &Document, root: &Node, comp: &Node) -> figcraft_d
     cl
 }
 
-/// The rebuilt root of instance `inst` of `comp`.
+/// The rebuilt root of instance `inst` of `comp`, with `recalled` (what the instance kept for
+/// `comp` when it last showed it) put back on top of the overrides the switch carries over.
 fn fresh_root(
     doc: &Document,
     root: &mut Node,
@@ -458,6 +468,7 @@ fn fresh_root(
     component: NodeId,
     map: &BTreeMap<NodeId, NodeId>,
     before: Option<&Document>,
+    recalled: Option<&Node>,
 ) -> Node {
     // Root: follows the main except its own placement, name, size and overrides.
     let order: Vec<NodeId> = comp.children.iter().filter_map(|c| map.get(c).copied()).filter(|c| doc.contains(*c)).collect();
@@ -478,6 +489,7 @@ fn fresh_root(
     fresh.interactions = root.interactions.clone();
     fresh.exports = root.exports.clone();
     fresh.prop_refs = root.prop_refs.clone();
+    fresh.variant_overrides = root.variant_overrides.clone();
     fresh.plugin_data = root.plugin_data.clone();
     fresh.annotations = root.annotations.clone();
     // Code links belong to the main component; instances read them from it.
@@ -517,6 +529,9 @@ fn fresh_root(
         let differs = diff_groups(prev, comp);
         root.overrides.retain(|g| g == "name" || !differs.contains(&g.as_str()));
         follow_variant_resizing(&mut fresh.child_layout, &prev.child_layout, &comp.child_layout);
+    }
+    if let Some(kept) = recalled {
+        put_back(kept, root);
     }
     // A size the enclosing component gave this instance (the glass behind a tab bar is a small
     // variant stretched over the bar) is not the variant's own size. Switching theme keeps it;

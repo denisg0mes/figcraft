@@ -80,10 +80,11 @@ pub(super) fn layer_paints(n: &Node) -> impl Iterator<Item = &figcraft_color::Pa
     n.fills.iter().chain(&n.strokes).chain(region_paints).chain(text_paints)
 }
 
-/// The images the paints of `nodes` use, taken from `doc` into `images`.
+/// The images the paints of `nodes` use (also what instances among them keep for their other
+/// variants), taken from `doc` into `images`.
 pub(super) fn collect_images(doc: &Document, nodes: &[Node], images: &mut BTreeMap<String, ImageData>) {
     for n in nodes {
-        for p in layer_paints(n) {
+        for p in layer_paints(n).chain(n.kept_layers().flat_map(layer_paints)) {
             if let figcraft_color::PaintKind::Image(img) = &p.kind {
                 for hash in img.assets() {
                     if let Some(d) = doc.images.get(hash) {

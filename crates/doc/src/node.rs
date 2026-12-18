@@ -742,6 +742,12 @@ pub struct Node {
     /// this slot holds the instance's own content).
     #[serde(default, skip_serializing_if = "is_default")]
     pub overrides: BTreeSet<String>,
+    /// An instance: what it had overridden while it showed each of the other mains it has shown
+    /// (a variant it switched away from, a component it was swapped from), put back when it shows
+    /// that main again. Empty on every other layer, and on an instance for the main it shows now
+    /// (its `overrides` are that main's).
+    #[serde(default, skip_serializing_if = "KeptVariants::is_empty")]
+    pub variant_overrides: KeptVariants,
     /// Component property references: which property controls this node's
     /// "visible" (boolean), "characters" (text) or "mainComponent" (instance swap), or which slot
     /// property this frame is ("slot").
@@ -774,6 +780,94 @@ pub struct Node {
     /// ([`crate::md_blocks`]). Shared so undo snapshots don't copy a long source.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub markdown: Option<Shared<String>>,
+}
+
+/// What an instance keeps for the mains it isn't showing ([`Node::variant_overrides`]): one
+/// [`VariantOverrides`] per main, written as their list. Behind one shared pointer, so a layer
+/// without any (nearly every layer) costs only that, and undo snapshots share the list.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct KeptVariants(Option<Shared<Vec<VariantOverrides>>>);
+
+impl KeptVariants {
+    /// Whether nothing is kept.
+    pub fn is_empty(&self) -> bool {
+        self.0.is_none()
+    }
+
+    /// What is kept, one entry per main.
+    pub fn iter(&self) -> std::slice::Iter<'_, VariantOverrides> {
+        self.0.as_deref().map_or([].iter(), |v| v.iter())
+    }
+
+    /// Keep nothing.
+    pub fn clear(&mut self) {
+        self.0 = None;
+    }
+
+    /// Keep `kept` for its main, in place of what was kept for that main before.
+    pub fn put(&mut self, kept: VariantOverrides) {
+        let list = self.0.get_or_insert_with(|| Shared::new(Vec::new()));
+        list.retain(|v| v.main != kept.main);
+        list.push(kept);
+    }
+
+    /// Take out what is kept for `main`.
+    pub fn take(&mut self, main: NodeId) -> Option<VariantOverrides> {
+        let list = self.0.as_mut()?;
+        let at = list.iter().position(|v| v.main == main)?;
+        let out = list.remove(at);
+        self.retain_mut(|_| true);
+        Some(out)
+    }
+
+    /// Keep only the entries `f` keeps (it may change them).
+    pub fn retain_mut(&mut self, f: impl FnMut(&mut VariantOverrides) -> bool) {
+        if let Some(list) = self.0.as_mut() {
+            list.retain_mut(f);
+            if list.is_empty() {
+                self.0 = None;
+            }
+        }
+    }
+}
+
+impl From<Vec<VariantOverrides>> for KeptVariants {
+    fn from(list: Vec<VariantOverrides>) -> Self {
+        Self((!list.is_empty()).then(|| Shared::new(list)))
+    }
+}
+
+impl Serialize for KeptVariants {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.collect_seq(self.iter())
+    }
+}
+
+impl<'de> Deserialize<'de> for KeptVariants {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        Vec::<VariantOverrides>::deserialize(d).map(Self::from)
+    }
+}
+
+/// What an instance had overridden while it showed one main it has since left: a variant it
+/// switched away from, or a component it was swapped from (see [`Node::variant_overrides`]). When
+/// the instance shows that main again, these go back on top of what the switch carried over.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct VariantOverrides {
+    /// The main the instance showed.
+    pub main: NodeId,
+    /// The layers that had overrides then, the instance's own included.
+    pub layers: Vec<KeptLayer>,
+}
+
+/// One layer of an instance as it was while the instance showed another main ([`VariantOverrides`]).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct KeptLayer {
+    /// The layer of that main it mirrored: the main itself for the instance's own overrides.
+    pub mirrors: NodeId,
+    /// The layer as it was: its `overrides` name the property groups kept, and its fields hold
+    /// their values. Without children, parent or kept overrides of its own.
+    pub layer: Node,
 }
 
 pub(crate) fn yes() -> bool {
@@ -1024,6 +1118,7 @@ impl Node {
             dev_changed: false,
             dev_note: String::new(),
             overrides: BTreeSet::new(),
+            variant_overrides: KeptVariants::default(),
             prop_refs: BTreeMap::new(),
             plugin_data: BTreeMap::new(),
             annotations: Vec::new(),
@@ -1034,6 +1129,30 @@ impl Node {
             board: None,
             markdown: None,
         }
+    }
+
+    /// The layers kept in [`Node::variant_overrides`], for every main this instance has shown.
+    pub fn kept_layers(&self) -> impl Iterator<Item = &Node> {
+        self.variant_overrides.iter().flat_map(|v| v.layers.iter().map(|k| &k.layer))
+    }
+
+    /// Point [`Node::variant_overrides`] at other ids (`to`: a main or main layer's new id, `None`
+    /// when it isn't there): a main that isn't there drops what was kept for it, a main layer that
+    /// isn't there drops that layer.
+    pub fn remap_variant_overrides(&mut self, mut to: impl FnMut(NodeId) -> Option<NodeId>) {
+        if self.variant_overrides.is_empty() {
+            return;
+        }
+        self.variant_overrides.retain_mut(|v| {
+            let Some(main) = to(v.main) else { return false };
+            let was = v.main;
+            v.main = main;
+            v.layers.retain_mut(|k| {
+                let mirrors = if k.mirrors == was { Some(main) } else { to(k.mirrors) };
+                mirrors.map(|m| k.mirrors = m).is_some()
+            });
+            !v.layers.is_empty()
+        });
     }
 
     /// A new section with the look sections are created with (white, a light grey border, slightly
